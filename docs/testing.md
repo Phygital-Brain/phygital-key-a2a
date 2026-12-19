@@ -8,7 +8,7 @@ How Phygital Key A2A is tested: the unit tests, the 172 end-to-end checks, the o
 
 | Suite | What | Where it runs |
 |---|---|---|
-| Unit tests | 48 tests in `src/` (49 with `--features tck`) | CI, Linux, macOS and Windows; every release target |
+| Unit tests | 49 tests in `src/` (50 with `--features tck`) | CI, Linux, macOS and Windows; every release target |
 | End to end and red team | 172 checks: release binary, Chromium with a virtual passkey, the official A2A JavaScript client, the demo service | CI on every push and pull request; the daily sync |
 | Conformance kit | `a2a-tck`, MUST level, JSON-RPC: 81 passed, 0 failed with the test build | CI |
 | Secure install | 36 checks on Linux, 32 on macOS: installed for real as its own system user, then attacked as the user | CI, Linux and macOS |

@@ -115,7 +115,7 @@ cargo test --locked
 cargo test --locked --features tck
 ```
 
-`cargo test` runs 48 unit tests, and 49 with `--features tck` (the extra one is in `src/tck.rs`).
+`cargo test` runs 49 unit tests, and 50 with `--features tck` (the extra one is in `src/tck.rs`).
 
 End-to-end and red-team checks (Node 20+, a release build, Chromium from Playwright):
 

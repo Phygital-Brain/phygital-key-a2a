@@ -54,7 +54,7 @@ pub fn router(gate: Shared) -> Router {
         .route("/a2a", post(handle))
         // Some clients join the interface URL with "/" (e.g. httpx base_url).
         .route("/a2a/", post(handle))
-        .layer(DefaultBodyLimit::max(64 * 1024))
+        .layer(DefaultBodyLimit::max(rpc::MAX_BODY_BYTES))
         .with_state(app)
 }
 

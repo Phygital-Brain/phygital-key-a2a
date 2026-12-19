@@ -39,6 +39,8 @@ When the request has the header `A2A-Extensions` listing this agent's extension 
 
 | Rule | Error |
 |---|---|
+| The body is at most 64 KiB (checked again after the `413` rule) | `-32600` "Invalid Request: the body is larger than 64 KiB", `id: null` |
+| Objects and arrays nest at most 32 levels | `-32600` "Invalid Request: the body nests deeper than 32 levels", `id: null` |
 | The body is JSON | `-32700` "Parse error: the body is not valid JSON", `id: null` |
 | It is one object (batches are not supported) | `-32600` "Invalid Request: batch requests are not supported, send one request per call", `id: null` |
 | `id` is a string or a number (`null`, missing, objects are refused) | `-32600` "Invalid Request: id must be a string or a number", `id: null` |
