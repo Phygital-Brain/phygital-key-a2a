@@ -136,6 +136,42 @@ pub fn err(id: &Value, e: &RpcError) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": e.to_json()})
 }
 
+/// The largest request body, in bytes. The router refuses a larger one with
+/// `413` before `parse` runs; `parse` checks again so it is safe on its own.
+pub const MAX_BODY_BYTES: usize = 64 * 1024;
+
+/// The deepest nesting of objects and arrays a request may have.
+pub const MAX_DEPTH: usize = 32;
+
+/// How deep `body` nests objects and arrays, counting only brackets outside
+/// strings, and stopping as soon as it passes `MAX_DEPTH`.
+fn too_deep(body: &[u8]) -> bool {
+    let (mut depth, mut in_str, mut esc) = (0usize, false, false);
+    for &b in body {
+        if in_str {
+            match (esc, b) {
+                (true, _) => esc = false,
+                (false, b'\\') => esc = true,
+                (false, b'"') => in_str = false,
+                _ => {}
+            }
+            continue;
+        }
+        match b {
+            b'"' => in_str = true,
+            b'{' | b'[' => {
+                depth += 1;
+                if depth > MAX_DEPTH {
+                    return true;
+                }
+            }
+            b'}' | b']' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    false
+}
+
 /// A parsed JSON-RPC request.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Call {
@@ -150,6 +186,18 @@ pub struct Call {
 /// Parse one JSON-RPC 2.0 request. On failure, the id to answer with (null
 /// when it could not be read) and the error.
 pub fn parse(body: &[u8]) -> Result<Call, (Value, RpcError)> {
+    if body.len() > MAX_BODY_BYTES {
+        return Err((
+            Value::Null,
+            RpcError::invalid_request("Invalid Request: the body is larger than 64 KiB"),
+        ));
+    }
+    if too_deep(body) {
+        return Err((
+            Value::Null,
+            RpcError::invalid_request("Invalid Request: the body nests deeper than 32 levels"),
+        ));
+    }
     let v: Value =
         serde_json::from_slice(body).map_err(|_| (Value::Null, RpcError::parse_error()))?;
     let Some(o) = v.as_object() else {
@@ -320,6 +368,33 @@ mod tests {
             code("{\"jsonrpc\":\"2.0\",\"id\":\"a\",\"method\":\"GetTask\",\"params\":[1]}"),
             (json!("a"), -32602)
         );
+    }
+
+    #[test]
+    fn size_and_depth_limits() {
+        let nest = |n: usize| {
+            format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"GetTask\",\"params\":{{\"x\":{}{}}}}}",
+                "[".repeat(n),
+                "]".repeat(n)
+            )
+        };
+        // params is level 2, so 30 more arrays reach exactly MAX_DEPTH.
+        assert_eq!(code(&nest(MAX_DEPTH - 2)).1, 0);
+        assert_eq!(code(&nest(MAX_DEPTH - 1)), (Value::Null, -32600));
+        assert_eq!(code(&nest(100_000)), (Value::Null, -32600));
+        // Brackets inside strings, and escaped quotes, do not count.
+        let s = format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"GetTask\",\"params\":{{\"s\":\"\\\"{}\"}}}}",
+            "[".repeat(100)
+        );
+        assert_eq!(code(&s).1, 0);
+        // Too big, even when it is valid JSON.
+        let pad = "a".repeat(MAX_BODY_BYTES);
+        let big = format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"GetTask\",\"params\":{{\"p\":\"{pad}\"}}}}"
+        );
+        assert_eq!(code(&big), (Value::Null, -32600));
     }
 
     #[test]
